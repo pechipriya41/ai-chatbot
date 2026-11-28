@@ -16,13 +16,16 @@
 html,
 body {
   min-height: 100%;
-  background: #080b18;
   color: #f8fafc;
   font-family: Arial, Helvetica, sans-serif;
 }
 
 body {
   margin: 0;
+  background:
+    radial-gradient(ellipse at top left, #25205a 0%, transparent 45%),
+    radial-gradient(ellipse at bottom right, #30134f 0%, transparent 45%),
+    #080b18;
 }
 
 * {
