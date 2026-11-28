@@ -7,7 +7,12 @@ const sendMessage = async (req, res) => {
     try {
         const { message, sessionId } = req.body;
 
-        if (!message || !message.trim() || !sessionId) {
+        if (
+            !message ||
+            typeof message !== "string" ||
+            !message.trim() ||
+            !sessionId
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Message and session ID are required"
@@ -51,6 +56,18 @@ const sendMessage = async (req, res) => {
 
         await session.save();
 
+        // Broadcast messages to other clients in this conversation
+        const io = req.app.get("io");
+
+        if (io) {
+            io.to(`session:${sessionId}`).emit("new_message", {
+                sessionId,
+                userMessage,
+                assistantMessage
+            });
+        }
+
+        // Return response to the sender
         return res.status(200).json({
             success: true,
             userMessage,

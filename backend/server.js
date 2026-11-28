@@ -1,11 +1,15 @@
 
 require("dotenv").config();
 
+const jwt = require("jsonwebtoken");
 const express = require("express");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
+const http = require("http");
+const { Server } = require("socket.io");
 
 const connectDB = require("./config/db");
+const Session = require("./models/Session");
 
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
@@ -13,25 +17,135 @@ const chatRoutes = require("./routes/chatRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Create HTTP server
+const httpServer = http.createServer(app);
+
+// Allowed frontend origins
+const allowedOrigins = [
+    "http://localhost:3000",
+    "http://localhost:3001"
+];
+
+// Initialize Socket.io
+const io = new Server(httpServer, {
+    cors: {
+        origin: allowedOrigins,
+        methods: ["GET", "POST"]
+    }
+});
+app.set("io", io);
+
+// Authenticate Socket.io connections using JWT
+io.use((socket, next) => {
+    try {
+        const token = socket.handshake.auth.token;
+
+        if (!token) {
+            return next(new Error("Authentication required"));
+        }
+
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
+
+        socket.user = {
+            id: decoded.id
+        };
+
+        next();
+    } catch (error) {
+        next(new Error("Invalid or expired token"));
+    }
+});
+
+// Handle authenticated Socket.io connections
+io.on("connection", (socket) => {
+    console.log(
+        "Authenticated user connected:",
+        socket.user.id
+    );
+
+    // Join a conversation-specific room
+    socket.on("join_session", async (sessionId, acknowledge) => {
+        try {
+            if (typeof sessionId !== "string" || !sessionId.trim()) {
+                return acknowledge?.({
+                    success: false,
+                    message: "Valid session ID is required."
+                });
+            }
+
+            // Verify that the session belongs to this user
+            const session = await Session.findOne({
+                _id: sessionId,
+                userId: socket.user.id
+            })
+                .select("_id")
+                .lean();
+
+            if (!session) {
+                return acknowledge?.({
+                    success: false,
+                    message: "Session not found or access denied."
+                });
+            }
+
+            // Leave previously joined conversation rooms
+            for (const room of socket.rooms) {
+                if (room.startsWith("session:")) {
+                    socket.leave(room);
+                }
+            }
+
+            // Join the requested conversation
+            socket.join(`session:${sessionId}`);
+
+            console.log(
+                "User joined session:",
+                sessionId
+            );
+
+            acknowledge?.({
+                success: true,
+                message: "Joined conversation successfully."
+            });
+
+        } catch (error) {
+            console.error("Join session error:", error);
+
+            acknowledge?.({
+                success: false,
+                message: "Could not join conversation."
+            });
+        }
+    });
+
+    // Handle disconnection
+    socket.on("disconnect", () => {
+        console.log(
+            "User disconnected:",
+            socket.user.id
+        );
+    });
+});
+
 // API Rate Limiter
 const apiLimiter = rateLimit({
-    windowMs: 1 * 60 * 1000, // 1 minute
-    max: 20, // Maximum 20 requests per minute
+    windowMs: 1 * 60 * 1000,
+    max: 20,
     message: {
         success: false,
         message: "Too many requests. Please try again after one minute."
     },
     standardHeaders: true,
-    legacyHeaders: false,
+    legacyHeaders: false
 });
 
-// Middleware
+// Express Middleware
 app.use(cors({
-    origin: [
-        "http://localhost:3000",
-
-        "http://localhost:3001"
-    ],
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]
 }));
@@ -63,8 +177,7 @@ app.get("/", (req, res) => {
     res.send("AI Chatbot Backend is running successfully!");
 });
 
-
-// Handle unknown API routes
+// Handle unknown routes
 app.use((req, res) => {
     res.status(404).json({
         success: false,
@@ -104,19 +217,25 @@ app.use((err, req, res, next) => {
     });
 });
 
-
 // Start server after MongoDB connection
 const startServer = async () => {
     try {
         await connectDB();
 
-        app.listen(PORT, () => {
+        httpServer.listen(PORT, () => {
             console.log(
                 `Backend server running on http://localhost:${PORT}`
             );
+
+            console.log("Socket.io server is ready!");
         });
+
     } catch (error) {
-        console.error("Server startup failed:", error.message);
+        console.error(
+            "Server startup failed:",
+            error.message
+        );
+
         process.exit(1);
     }
 };

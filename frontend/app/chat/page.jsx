@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { io } from "socket.io-client";
 
 import Sidebar from "../../components/chat/Sidebar";
 import ChatHeader from "../../components/chat/ChatHeader";
@@ -19,6 +20,7 @@ import {
 export default function ChatPage() {
   const router = useRouter();
   const initialized = useRef(false);
+  const socketRef = useRef(null);
 
   const [token, setToken] = useState("");
   const [sessions, setSessions] = useState([]);
@@ -27,7 +29,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Load saved conversations when the page opens
+  // Load saved conversations
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
@@ -69,6 +71,71 @@ export default function ChatPage() {
 
     initializeChat();
   }, [router]);
+
+  // Connect to Socket.io
+  useEffect(() => {
+    if (!token) return;
+
+    const socket = io("http://localhost:5000", {
+      auth: { token },
+    });
+
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      console.log("Socket.io connected successfully:", socket.id);
+
+      if (activeSessionId) {
+        socket.emit("join_session", activeSessionId, (response) => {
+          console.log("Join session response:", response);
+        });
+      }
+    });
+
+    // Receive messages from other connected clients
+    socket.on("new_message", (data) => {
+      console.log("Real-time message received:", data);
+
+      if (data.sessionId !== activeSessionId) return;
+
+      setMessages((previous) => {
+        const alreadyExists = previous.some(
+          (msg) =>
+            String(msg._id) === String(data.userMessage._id) ||
+            String(msg._id) === String(data.assistantMessage._id)
+        );
+
+        if (alreadyExists) return previous;
+
+        return [
+          ...previous,
+          data.userMessage,
+          data.assistantMessage,
+        ];
+      });
+    });
+
+    socket.on("connect_error", (err) => {
+      console.error("Socket.io connection error:", err.message);
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+      console.log("Socket.io disconnected");
+    };
+  }, [token, activeSessionId]);
+
+  // Join the selected conversation
+  useEffect(() => {
+    const socket = socketRef.current;
+
+    if (!socket || !socket.connected || !activeSessionId) return;
+
+    socket.emit("join_session", activeSessionId, (response) => {
+      console.log("Join session response:", response);
+    });
+  }, [activeSessionId, token]);
 
   // Create a new conversation
   const handleNewChat = async () => {
@@ -118,10 +185,17 @@ export default function ChatPage() {
         activeSessionId
       );
 
-      setMessages((previous) => [
-        ...previous,
-        result.assistantMessage,
-      ]);
+      // Prevent duplicate AI messages if Socket.io already delivered them
+      setMessages((previous) => {
+        const alreadyExists = previous.some(
+          (msg) =>
+            String(msg._id) === String(result.assistantMessage._id)
+        );
+
+        if (alreadyExists) return previous;
+
+        return [...previous, result.assistantMessage];
+      });
 
       const updatedSessions = await getSessions(token);
       setSessions(updatedSessions);
@@ -161,10 +235,7 @@ export default function ChatPage() {
           </p>
         )}
 
-        <ChatMessages
-          messages={messages}
-          loading={loading}
-        />
+        <ChatMessages messages={messages} loading={loading} />
 
         <MessageInput
           onSendMessage={handleSendMessage}
