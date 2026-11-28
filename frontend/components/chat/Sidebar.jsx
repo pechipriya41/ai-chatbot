@@ -1,12 +1,24 @@
 
 "use client";
 
+import { useRouter } from "next/navigation";
+
 export default function Sidebar({
   onNewChat,
   sessions = [],
   activeSessionId,
   onSelectSession,
 }) {
+  const router = useRouter();
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    router.push("/auth");
+    router.refresh();
+  };
+
   return (
     <aside className="flex w-72 flex-col border-r border-white/10 bg-[#0d1020] p-5 text-white">
 
@@ -55,9 +67,17 @@ export default function Sidebar({
 
       <div className="mt-auto border-t border-white/10 pt-5">
         <p className="text-sm font-semibold">AI Assistant</p>
+
         <p className="mt-1 text-xs text-gray-400">
           Ready to help you
         </p>
+
+        <button
+          onClick={handleLogout}
+          className="mt-5 w-full rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/20"
+        >
+          Logout
+        </button>
       </div>
 
     </aside>
