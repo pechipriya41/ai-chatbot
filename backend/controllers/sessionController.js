@@ -27,8 +27,11 @@ const createSession = async (req, res) => {
 const getSessions = async (req, res) => {
     try {
         const sessions = await Session.find({
-            userId: req.user.id
-        }).sort({ updatedAt: -1 });
+    userId: req.user.id
+})
+    .select("_id title createdAt updatedAt")
+    .sort({ updatedAt: -1 })
+    .lean();
 
         res.status(200).json({
             success: true,
@@ -59,8 +62,11 @@ const getSessionMessages = async (req, res) => {
         }
 
         const messages = await Message.find({
-            sessionId: session._id
-        }).sort({ createdAt: 1 });
+    sessionId: session._id
+})
+    .select("_id sessionId role content createdAt")
+    .sort({ createdAt: 1 })
+    .lean();
 
         res.status(200).json({
             success: true,

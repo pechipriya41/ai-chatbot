@@ -20,4 +20,7 @@ const sessionSchema = new mongoose.Schema(
     }
 );
 
+// Database index for faster session retrieval
+sessionSchema.index({ userId: 1, updatedAt: -1 });
+
 module.exports = mongoose.model("Session", sessionSchema);

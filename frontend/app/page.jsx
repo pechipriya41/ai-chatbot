@@ -25,10 +25,10 @@ export default function Home() {
         </p>
 
         <Link
-          href="/chat"
+          href="/auth"
           className="mt-10 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 px-8 py-4 font-semibold shadow-lg shadow-purple-500/20 transition hover:scale-105"
         >
-          Start Chatting →
+          Get Started →
         </Link>
       </section>
 

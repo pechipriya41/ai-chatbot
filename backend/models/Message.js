@@ -26,4 +26,7 @@ const messageSchema = new mongoose.Schema(
     }
 );
 
+// Database index for faster message retrieval
+messageSchema.index({ sessionId: 1, createdAt: 1 });
+
 module.exports = mongoose.model("Message", messageSchema);
