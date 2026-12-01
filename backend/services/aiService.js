@@ -1,5 +1,6 @@
 
 const OpenAI = require("openai");
+const crypto = require("crypto");
 
 const openrouter = new OpenAI({
     apiKey: process.env.OPENROUTER_API_KEY,
@@ -7,6 +8,14 @@ const openrouter = new OpenAI({
     timeout: 60000,
     maxRetries: 1,
 });
+
+// Cache settings
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const MAX_CACHE_SIZE = 500;
+
+// Temporary in-memory response cache
+const responseCache = new Map();
+
 // Instructions for each assistant category
 const categoryInstructions = {
     code: `
@@ -90,10 +99,74 @@ Greetings and simple conversational messages are allowed.
 `
 };
 
+// Generate a unique cache key
+const getCacheKey = (message, category) => {
+    return crypto
+        .createHash("sha256")
+        .update(`${category}:${message.trim()}`)
+        .digest("hex");
+};
+
+// Remove expired cache entries
+const cleanExpiredCache = () => {
+    const now = Date.now();
+
+    for (const [key, value] of responseCache.entries()) {
+        if (value.expiresAt <= now) {
+            responseCache.delete(key);
+        }
+    }
+};
+
+// Save response in cache
+const saveToCache = (key, response) => {
+    cleanExpiredCache();
+
+    // Remove oldest entry if cache is full
+    if (
+        !responseCache.has(key) &&
+        responseCache.size >= MAX_CACHE_SIZE
+    ) {
+        const oldestKey = responseCache.keys().next().value;
+
+        if (oldestKey) {
+            responseCache.delete(oldestKey);
+        }
+    }
+
+    responseCache.set(key, {
+        response,
+        expiresAt: Date.now() + CACHE_TTL,
+    });
+};
+
+// Generate AI response with caching
 const generateAIResponse = async (message, category = "code") => {
+    const cleanMessage = message.trim();
+
+    const validCategory = categoryInstructions[category]
+        ? category
+        : "code";
+
+    const cacheKey = getCacheKey(cleanMessage, validCategory);
+
     try {
-        const systemPrompt =
-            categoryInstructions[category] || categoryInstructions.code;
+        // Check cache first
+        const cachedData = responseCache.get(cacheKey);
+
+        if (cachedData && cachedData.expiresAt > Date.now()) {
+            console.log("AI Cache: HIT");
+            return cachedData.response;
+        }
+
+        // Remove expired entry
+        if (cachedData) {
+            responseCache.delete(cacheKey);
+        }
+
+        console.log("AI Cache: MISS - Calling OpenRouter");
+
+        const systemPrompt = categoryInstructions[validCategory];
 
         const completion = await openrouter.chat.completions.create({
             model: process.env.OPENROUTER_MODEL || "openrouter/free",
@@ -104,16 +177,21 @@ const generateAIResponse = async (message, category = "code") => {
                 },
                 {
                     role: "user",
-                    content: message,
+                    content: cleanMessage,
                 },
             ],
         });
 
         const aiResponse = completion.choices?.[0]?.message?.content;
 
-        if (!aiResponse) {
+        if (!aiResponse || typeof aiResponse !== "string") {
             throw new Error("AI provider returned an empty response");
         }
+
+        // Cache only successful responses
+        saveToCache(cacheKey, aiResponse);
+
+        console.log("AI Cache: Response saved");
 
         return aiResponse;
 
@@ -133,4 +211,6 @@ const generateAIResponse = async (message, category = "code") => {
     }
 };
 
-module.exports = { generateAIResponse };
+module.exports = {
+    generateAIResponse
+};

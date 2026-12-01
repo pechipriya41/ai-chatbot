@@ -4,23 +4,45 @@ const { generateAIResponse } = require("../services/aiService");
 const Session = require("../models/Session");
 const Message = require("../models/Message");
 
+const MAX_MESSAGE_LENGTH = 10000;
+
+// Send a chat message
 const sendMessage = async (req, res) => {
     try {
-        const { message, sessionId } = req.body;
+        const { message, sessionId } = req.body || {};
 
+        // Validate message
         if (
-            !message ||
             typeof message !== "string" ||
-            !message.trim() ||
-            !sessionId
+            !message.trim()
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Message and session ID are required"
+                message: "Please enter a message."
             });
         }
 
-        // Verify that the conversation belongs to this user
+        const cleanMessage = message.trim();
+
+        if (cleanMessage.length > MAX_MESSAGE_LENGTH) {
+            return res.status(400).json({
+                success: false,
+                message: "Message cannot exceed 10,000 characters."
+            });
+        }
+
+        // Validate MongoDB session ID
+        if (
+            typeof sessionId !== "string" ||
+            !mongoose.isObjectIdOrHexString(sessionId)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid conversation ID."
+            });
+        }
+
+        // Verify conversation ownership
         const session = await Session.findOne({
             _id: sessionId,
             userId: req.user.id
@@ -29,38 +51,38 @@ const sendMessage = async (req, res) => {
         if (!session) {
             return res.status(404).json({
                 success: false,
-                message: "Conversation not found"
+                message: "Conversation not found."
             });
         }
 
-        // Save the user's message
+        // Save user message
         const userMessage = await Message.create({
             sessionId,
             role: "user",
-            content: message.trim()
+            content: cleanMessage
         });
 
-        // Generate AI response using the selected category
+        // Generate AI response for selected category
         const aiResponse = await generateAIResponse(
-            message.trim(),
+            cleanMessage,
             session.category
         );
 
-        // Save the AI response
+        // Save assistant response
         const assistantMessage = await Message.create({
             sessionId,
             role: "assistant",
             content: aiResponse
         });
 
-        // Update conversation title and timestamp
+        // Update conversation title
         if (session.title === "New Chat") {
-            session.title = message.trim().substring(0, 30);
+            session.title = cleanMessage.substring(0, 30);
         }
 
         await session.save();
 
-        // Broadcast messages to other clients in this conversation
+        // Broadcast to connected clients
         const io = req.app.get("io");
 
         if (io) {
@@ -83,28 +105,30 @@ const sendMessage = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Failed to generate AI response"
+            message: "Failed to generate AI response. Please try again."
         });
     }
 };
 
-// Save Like or Dislike rating for an AI response
+// Save Like or Dislike rating
 const rateMessage = async (req, res) => {
     try {
         const { messageId } = req.params;
-        const { rating } = req.body;
+        const { rating } = req.body || {};
 
-        if (!mongoose.Types.ObjectId.isValid(messageId)) {
+        // Validate message ID
+        if (!mongoose.isObjectIdOrHexString(messageId)) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid message ID"
+                message: "Invalid message ID."
             });
         }
 
+        // Validate rating
         if (!["like", "dislike"].includes(rating)) {
             return res.status(400).json({
                 success: false,
-                message: "Rating must be like or dislike"
+                message: "Rating must be like or dislike."
             });
         }
 
@@ -113,10 +137,11 @@ const rateMessage = async (req, res) => {
         if (!message || message.role !== "assistant") {
             return res.status(404).json({
                 success: false,
-                message: "AI response not found"
+                message: "AI response not found."
             });
         }
 
+        // Verify that the message belongs to this user
         const session = await Session.findOne({
             _id: message.sessionId,
             userId: req.user.id
@@ -125,7 +150,7 @@ const rateMessage = async (req, res) => {
         if (!session) {
             return res.status(404).json({
                 success: false,
-                message: "Conversation not found"
+                message: "Conversation not found."
             });
         }
 
@@ -143,7 +168,7 @@ const rateMessage = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Failed to save rating"
+            message: "Failed to save rating."
         });
     }
 };
