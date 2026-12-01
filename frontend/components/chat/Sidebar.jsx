@@ -3,83 +3,154 @@
 
 import { useRouter } from "next/navigation";
 
+const categoryNames = {
+  code: "Code Assistant",
+  cooking: "Cooking Assistant",
+  business: "Business & Startup",
+  finance: "Personal Finance",
+};
+
 export default function Sidebar({
   onNewChat,
   sessions = [],
   activeSessionId,
   onSelectSession,
+  theme = "dark",
+  category = "code",
 }) {
   const router = useRouter();
+  const isDark = theme === "dark";
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-
     router.push("/auth");
     router.refresh();
   };
 
   return (
-    <aside className="flex w-72 flex-col border-r border-white/10 bg-[#0d1020] p-5 text-white">
+    <aside
+      className={`flex h-full w-72 shrink-0 flex-col border-r p-4 transition-colors duration-300 ${
+        isDark
+          ? "border-white/10 bg-[#0d1020] text-white"
+          : "border-gray-200 bg-white text-gray-900"
+      }`}
+    >
+      {/* Brand */}
+      <button
+        type="button"
+        onClick={() => router.push("/")}
+        className="mb-2 text-left text-xl font-bold"
+      >
+        AI <span className="text-purple-500">Chatspace</span>
+      </button>
 
-      <h2 className="text-xl font-bold">
-        AI <span className="text-purple-400">Chatbot</span>
-      </h2>
-
-      <p className="mt-2 text-xs text-gray-400">
+      <p className={`mb-5 text-xs ${isDark ? "text-gray-500" : "text-gray-500"}`}>
         Your intelligent AI assistant
       </p>
 
+      {/* New Chat */}
       <button
+        type="button"
         onClick={onNewChat}
-        className="mt-8 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 p-3 font-semibold hover:opacity-90"
+        className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 p-3 text-sm font-semibold text-white transition hover:opacity-90"
       >
-        + New Chat
+        <span className="text-xl">+</span>
+        New Chat
       </button>
 
-      <div className="mt-8 flex-1 overflow-y-auto">
-        <h3 className="mb-4 text-xs uppercase tracking-wider text-gray-400">
+      {/* Selected Category */}
+      <div
+        className={`mt-5 rounded-xl border p-3 ${
+          isDark
+            ? "border-purple-500/20 bg-purple-500/10"
+            : "border-purple-200 bg-purple-50"
+        }`}
+      >
+        <p className={`text-xs ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+          CURRENT ASSISTANT
+        </p>
+
+        <p className="mt-1 text-sm font-semibold text-purple-500">
+          {categoryNames[category] || "AI Assistant"}
+        </p>
+
+        <button
+          type="button"
+          onClick={() => router.push("/categories")}
+          className={`mt-2 text-xs underline ${
+            isDark ? "text-gray-400" : "text-gray-600"
+          }`}
+        >
+          Change assistant
+        </button>
+      </div>
+
+      {/* Chat History */}
+      <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
+        <h3
+          className={`mb-3 text-xs font-semibold uppercase tracking-wider ${
+            isDark ? "text-gray-500" : "text-gray-500"
+          }`}
+        >
           Chat History
         </h3>
 
         {sessions.length > 0 ? (
           <div className="space-y-2">
-            {sessions.map((session) => (
-              <button
-                key={session._id}
-                onClick={() => onSelectSession(session._id)}
-                className={`w-full truncate rounded-lg p-3 text-left text-sm transition ${
-                  activeSessionId === session._id
-                    ? "bg-purple-500/20 text-purple-300"
-                    : "bg-white/5 text-gray-300 hover:bg-white/10"
-                }`}
-              >
-                {session.title || "New Chat"}
-              </button>
-            ))}
+            {sessions.map((session) => {
+              const isActive =
+                String(activeSessionId) === String(session._id);
+
+              return (
+                <button
+                  key={session._id}
+                  type="button"
+                  onClick={() => onSelectSession(session._id)}
+                  title={session.title || "New Chat"}
+                  className={`w-full truncate rounded-lg px-3 py-3 text-left text-sm transition ${
+                    isDark
+                      ? isActive
+                        ? "bg-purple-500/20 text-purple-300"
+                        : "text-gray-300 hover:bg-white/10"
+                      : isActive
+                        ? "bg-purple-100 text-purple-700"
+                        : "text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  <span className="mr-2">💬</span>
+                  {session.title || "New Chat"}
+                </button>
+              );
+            })}
           </div>
         ) : (
-          <p className="text-sm text-gray-500">
+          <p className={`text-sm ${isDark ? "text-gray-500" : "text-gray-500"}`}>
             No conversations yet
           </p>
         )}
       </div>
 
-      <div className="mt-auto border-t border-white/10 pt-5">
-        <p className="text-sm font-semibold">AI Assistant</p>
+      {/* Footer */}
+      <div
+        className={`mt-4 border-t pt-4 ${
+          isDark ? "border-white/10" : "border-gray-200"
+        }`}
+      >
+        <p className="text-sm font-semibold">AI Chatspace</p>
 
-        <p className="mt-1 text-xs text-gray-400">
+        <p className={`mt-1 text-xs ${isDark ? "text-gray-500" : "text-gray-500"}`}>
           Ready to help you
         </p>
 
         <button
+          type="button"
           onClick={handleLogout}
-          className="mt-5 w-full rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/20"
+          className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
         >
           Logout
         </button>
       </div>
-
     </aside>
   );
 }

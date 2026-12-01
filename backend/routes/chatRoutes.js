@@ -3,9 +3,15 @@ const express = require("express");
 const router = express.Router();
 
 const protect = require("../middleware/authMiddleware");
-const { sendMessage } = require("../controllers/chatController");
+const {
+    sendMessage,
+    rateMessage
+} = require("../controllers/chatController");
 
 // Send a message (login required)
 router.post("/", protect, sendMessage);
+
+// Rate an AI response (login required)
+router.put("/:messageId/rating", protect, rateMessage);
 
 module.exports = router;

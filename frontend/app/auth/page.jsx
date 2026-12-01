@@ -14,162 +14,229 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
+
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  const passwordRules = [
+    { label: "At least 8 characters", valid: password.length >= 8 },
+    { label: "One uppercase letter (A-Z)", valid: /[A-Z]/.test(password) },
+    { label: "One lowercase letter (a-z)", valid: /[a-z]/.test(password) },
+    { label: "One number (0-9)", valid: /[0-9]/.test(password) },
+    { label: "One special character (!@#$...)", valid: /[^A-Za-z0-9]/.test(password) },
+  ];
+
+  const emailError =
+    emailTouched && !emailPattern.test(email.trim())
+      ? email.trim()
+        ? "Please enter a valid email address."
+        : "Email address is required."
+      : "";
+
+  const switchMode = (loginMode) => {
+    setIsLogin(loginMode);
+    setName("");
+    setEmail("");
+    setPassword("");
+    setError("");
+    setEmailTouched(false);
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setEmailTouched(true);
+
+    if (!email.trim() || !emailPattern.test(email.trim())) {
+      return;
+    }
+
+    if (!password) {
+      setError("Please enter your password.");
+      return;
+    }
+
+    if (!isLogin && !name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    if (!isLogin && passwordRules.some((rule) => !rule.valid)) {
+      setError("Please satisfy all password requirements.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const data = isLogin
-        ? await loginUser(email, password)
-        : await registerUser(name, email, password);
+        ? await loginUser(email.trim(), password)
+        : await registerUser(name.trim(), email.trim(), password);
 
-      // Save authentication details in the browser
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      router.push("/chat");
+      router.push("/categories");
     } catch (err) {
-      setError(err.message || "Something went wrong");
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-<main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#111a3a] via-[#0b1024] to-[#24103d] px-5 py-10 text-white">      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#11162a] p-8 shadow-2xl shadow-purple-900/20">
-
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold">
-            AI <span className="text-purple-400">Chatbot</span>
+    <main className="auth-page">
+      <section className="auth-card">
+        <div className="auth-brand">
+          <h1 className="auth-title">
+            AI <span>Chatspace</span>
           </h1>
 
-          <p className="mt-3 text-sm text-gray-400">
+          <p className="auth-subtitle">
             {isLogin
               ? "Welcome back! Sign in to continue."
-              : "Create an account to get started."}
+              : "Create your account to get started."}
           </p>
         </div>
 
-        <div className="mb-7 grid grid-cols-2 rounded-xl bg-[#080b18] p-1">
+        <div className="auth-tabs">
           <button
             type="button"
-            onClick={() => {
-              setIsLogin(true);
-              setError("");
-            }}
-            className={`rounded-lg py-3 text-sm font-semibold ${
-              isLogin
-                ? "bg-gradient-to-r from-blue-600 to-purple-600"
-                : "text-gray-400"
-            }`}
+            onClick={() => switchMode(true)}
+            className={`auth-tab ${isLogin ? "active" : ""}`}
           >
             Login
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setIsLogin(false);
-              setError("");
-            }}
-            className={`rounded-lg py-3 text-sm font-semibold ${
-              !isLogin
-                ? "bg-gradient-to-r from-blue-600 to-purple-600"
-                : "text-gray-400"
-            }`}
+            onClick={() => switchMode(false)}
+            className={`auth-tab ${!isLogin ? "active" : ""}`}
           >
             Register
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
           {!isLogin && (
-            <div>
-              <label className="mb-2 block text-sm text-gray-300">
-                Full Name
-              </label>
+            <div className="auth-field">
+              <label className="auth-label">Full Name</label>
 
               <input
                 type="text"
+                className="auth-input"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter your name"
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError("");
+                }}
+                placeholder="Enter your full name"
+                autoComplete="name"
                 required
-                className="w-full rounded-xl border border-white/10 bg-[#080b18] px-4 py-3 outline-none focus:border-purple-500"
               />
             </div>
           )}
 
-          <div>
-            <label className="mb-2 block text-sm text-gray-300">
-              Email Address
-            </label>
+          <div className="auth-field">
+            <label className="auth-label">Email Address</label>
 
             <input
-              type="email"
+              type="text"
+              inputMode="email"
+              className={`auth-input ${emailError ? "invalid" : ""}`}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError("");
+                setEmailTouched(false);
+              }}
+              onBlur={() => setEmailTouched(true)}
+              placeholder="example123@gmail.com"
+              autoComplete="email"
               required
-              className="w-full rounded-xl border border-white/10 bg-[#080b18] px-4 py-3 outline-none focus:border-purple-500"
+              aria-invalid={Boolean(emailError)}
             />
+
+            {emailError && (
+              <p className="auth-error" role="alert">
+                {emailError}
+              </p>
+            )}
           </div>
 
-          <div>
-            <label className="mb-2 block text-sm text-gray-300">
-              Password
-            </label>
+          <div className="auth-field">
+            <label className="auth-label">Password</label>
 
             <input
               type="password"
+              className="auth-input"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
               placeholder="Enter your password"
+              autoComplete={isLogin ? "current-password" : "new-password"}
               required
-              minLength={6}
-              className="w-full rounded-xl border border-white/10 bg-[#080b18] px-4 py-3 outline-none focus:border-purple-500"
+              minLength={isLogin ? 1 : 8}
             />
+
+            {!isLogin && (
+              <div className="password-rules">
+                <p className="password-rules-title">
+                  Password Requirements
+                </p>
+
+                <div className="password-rule-list">
+                  {passwordRules.map((rule, index) => (
+                    <div
+                      key={index}
+                      className={`password-rule ${rule.valid ? "valid" : ""}`}
+                    >
+                      <span className="rule-icon">
+                        {rule.valid ? "✓" : ""}
+                      </span>
+
+                      <span>{rule.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {error && (
-            <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
+            <p className="auth-general-error" role="alert">
               {error}
             </p>
           )}
 
           <button
             type="submit"
+            className="auth-submit"
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 py-3 font-semibold transition hover:opacity-90 disabled:opacity-50"
           >
             {loading
               ? "Please wait..."
               : isLogin
-              ? "Login"
-              : "Create Account"}
+                ? "Login"
+                : "Create Account"}
           </button>
-
         </form>
 
-        <p className="mt-7 text-center text-sm text-gray-400">
-          {isLogin ? "Don't have an account?" : "Already have an account?"}
+        <p className="auth-switch">
+          {isLogin
+            ? "Don't have an account?"
+            : "Already have an account?"}
 
           <button
             type="button"
-            onClick={() => {
-              setIsLogin(!isLogin);
-              setError("");
-            }}
-            className="ml-2 font-semibold text-purple-400 hover:text-purple-300"
+            onClick={() => switchMode(!isLogin)}
           >
             {isLogin ? "Register" : "Login"}
           </button>
         </p>
-
-      </div>
+      </section>
     </main>
   );
 }

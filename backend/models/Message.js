@@ -19,6 +19,12 @@ const messageSchema = new mongoose.Schema(
             type: String,
             required: true,
             trim: true
+        },
+
+        rating: {
+            type: String,
+            enum: ["like", "dislike", null],
+            default: null
         }
     },
     {

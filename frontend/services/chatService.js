@@ -1,13 +1,15 @@
 
 const API_URL = "http://localhost:5000/api";
 
-// Create a new conversation
-export async function createSession(token) {
+// Create a new conversation with selected category
+export async function createSession(token, category = "code") {
   const response = await fetch(`${API_URL}/sessions`, {
     method: "POST",
     headers: {
+      "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
+    body: JSON.stringify({ category }),
   });
 
   const data = await response.json();

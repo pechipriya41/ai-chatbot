@@ -14,6 +14,7 @@ const Session = require("./models/Session");
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const chatRoutes = require("./routes/chatRoutes");
+const userRoutes = require("./routes/userRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -165,7 +166,8 @@ app.get("/test", (req, res) => {
 
 // Authentication API
 app.use("/api/auth", apiLimiter, authRoutes);
-
+// User Preferences API
+app.use("/api/users", apiLimiter, userRoutes);
 // Conversation API
 app.use("/api/sessions", apiLimiter, sessionRoutes);
 

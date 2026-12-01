@@ -18,6 +18,29 @@ const userSchema = new mongoose.Schema(
         password: {
             type: String,
             required: true
+        },
+
+        // Personalization settings
+        preferredName: {
+            type: String,
+            trim: true,
+            default: ""
+        },
+        theme: {
+            type: String,
+            enum: ["dark", "light"],
+            default: "dark"
+        },
+        preferences: {
+            notifications: {
+                type: Boolean,
+                default: true
+            },
+            responseStyle: {
+                type: String,
+                enum: ["friendly", "professional", "concise"],
+                default: "friendly"
+            }
         }
     },
     {

@@ -1,45 +1,97 @@
 
+const mongoose = require("mongoose");
 const Session = require("../models/Session");
 const Message = require("../models/Message");
 
 // Create a new conversation
 const createSession = async (req, res) => {
     try {
+        const { category } = req.body;
+
+        const allowedCategories = [
+            "code",
+            "cooking",
+            "business",
+            "finance"
+        ];
+
+        if (category && !allowedCategories.includes(category)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid chat category"
+            });
+        }
+
         const session = await Session.create({
             userId: req.user.id,
-            title: "New Chat"
+            title: "New Chat",
+            category: category || "code"
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             session
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Create Session Error:", error);
+
+        return res.status(500).json({
             success: false,
             message: "Failed to create conversation"
         });
     }
 };
 
-// Get all conversations of the logged-in user
+// Get only conversations that contain at least one message
 const getSessions = async (req, res) => {
     try {
-        const sessions = await Session.find({
-    userId: req.user.id
-})
-    .select("_id title createdAt updatedAt")
-    .sort({ updatedAt: -1 })
-    .lean();
+        const userId = new mongoose.Types.ObjectId(req.user.id);
 
-        res.status(200).json({
+        const sessions = await Session.aggregate([
+            {
+                $match: {
+                    userId
+                }
+            },
+            {
+                $lookup: {
+                    from: Message.collection.name,
+                    localField: "_id",
+                    foreignField: "sessionId",
+                    as: "messages"
+                }
+            },
+            {
+                $match: {
+                    "messages.0": { $exists: true }
+                }
+            },
+            {
+                $project: {
+                    _id: 1,
+                    title: 1,
+                    category: 1,
+                    createdAt: 1,
+                    updatedAt: 1
+                }
+            },
+            {
+                $sort: {
+                    updatedAt: -1
+                }
+            }
+        ]);
+
+        return res.status(200).json({
             success: true,
             sessions
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Get Sessions Error:", error);
+
+        return res.status(500).json({
             success: false,
             message: "Failed to fetch conversations"
         });
@@ -62,19 +114,21 @@ const getSessionMessages = async (req, res) => {
         }
 
         const messages = await Message.find({
-    sessionId: session._id
-})
-    .select("_id sessionId role content createdAt")
-    .sort({ createdAt: 1 })
-    .lean();
+            sessionId: session._id
+        })
+            .select("_id sessionId role content rating createdAt")
+            .sort({ createdAt: 1 })
+            .lean();
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             messages
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Get Session Messages Error:", error);
+
+        return res.status(500).json({
             success: false,
             message: "Failed to fetch messages"
         });

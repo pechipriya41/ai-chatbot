@@ -1,22 +1,41 @@
 
 import MessageBubble from "./MessageBubble";
 
-export default function ChatMessages({ messages = [], loading = false }) {
+export default function ChatMessages({
+  messages = [],
+  loading = false,
+  theme = "dark",
+  onRate,
+  greetingName = "there",
+  categoryName,
+}) {
   return (
     <div className="flex-1 overflow-y-auto p-8">
       <div className="mx-auto max-w-3xl space-y-6">
-
         {messages.length === 0 && (
-          <div className="flex min-h-[60vh] flex-col items-center justify-center text-center text-white">
+          <div
+            className={`flex min-h-[60vh] flex-col items-center justify-center text-center ${
+              theme === "dark" ? "text-white" : "text-gray-900"
+            }`}
+          >
             <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-blue-500 to-purple-600 text-3xl">
               ✦
             </div>
 
             <h2 className="text-3xl font-bold">
-              How can I help you today?
+              Hi {greetingName}!
             </h2>
 
-            <p className="mt-3 text-gray-400">
+            <p className={`mt-3 text-xl font-semibold ${
+              theme === "dark" ? "text-white" : "text-gray-900"
+            }`}>
+              How can I help you today?
+            </p>
+
+            <p className={`mt-3 ${
+              theme === "dark" ? "text-gray-400" : "text-gray-600"
+            }`}>
+              Welcome to {categoryName || "your AI Assistant"}.
               Start a conversation and explore the power of AI.
             </p>
           </div>
@@ -24,18 +43,23 @@ export default function ChatMessages({ messages = [], loading = false }) {
 
         {messages.map((message, index) => (
           <MessageBubble
-            key={index}
+            key={message._id || `temporary-message-${index}`}
             role={message.role}
             content={message.content}
+            theme={theme}
+            messageId={message._id}
+            rating={message.rating}
+            onRate={onRate}
           />
         ))}
 
         {loading && (
-          <div className="text-sm text-purple-300">
+          <div className={`text-sm ${
+            theme === "dark" ? "text-purple-300" : "text-purple-700"
+          }`}>
             AI is thinking...
           </div>
         )}
-
       </div>
     </div>
   );

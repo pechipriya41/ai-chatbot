@@ -3,7 +3,11 @@
 
 import { useState } from "react";
 
-export default function MessageInput({ onSendMessage, loading = false }) {
+export default function MessageInput({
+  onSendMessage,
+  loading = false,
+  theme = "dark",
+}) {
   const [message, setMessage] = useState("");
 
   const handleSubmit = (event) => {
@@ -16,10 +20,18 @@ export default function MessageInput({ onSendMessage, loading = false }) {
   };
 
   return (
-    <footer className="border-t border-white/10 p-6">
+    <footer
+      className={`border-t p-6 ${
+        theme === "dark" ? "border-white/10" : "border-gray-200"
+      }`}
+    >
       <form
         onSubmit={handleSubmit}
-        className="mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border border-white/10 bg-[#151a2d] p-3 focus-within:border-purple-500/60"
+        className={`mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border p-3 focus-within:border-purple-500/60 ${
+          theme === "dark"
+            ? "border-white/10 bg-[#151a2d]"
+            : "border-gray-200 bg-white shadow-sm"
+        }`}
       >
         <input
           type="text"
@@ -27,7 +39,11 @@ export default function MessageInput({ onSendMessage, loading = false }) {
           onChange={(event) => setMessage(event.target.value)}
           placeholder="Message your AI assistant..."
           disabled={loading}
-          className="flex-1 bg-transparent px-3 py-2 text-sm text-white outline-none placeholder:text-gray-500"
+          className={`flex-1 bg-transparent px-3 py-2 text-sm outline-none ${
+            theme === "dark"
+              ? "text-white placeholder:text-gray-500"
+              : "text-gray-900 placeholder:text-gray-400"
+          }`}
         />
 
         <button
@@ -39,7 +55,9 @@ export default function MessageInput({ onSendMessage, loading = false }) {
         </button>
       </form>
 
-      <p className="mt-3 text-center text-xs text-gray-500">
+      <p className={`mt-3 text-center text-xs ${
+        theme === "dark" ? "text-gray-500" : "text-gray-600"
+      }`}>
         AI can make mistakes. Please verify important information.
       </p>
     </footer>

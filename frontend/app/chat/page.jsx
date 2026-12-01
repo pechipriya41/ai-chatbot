@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 
 import Sidebar from "../../components/chat/Sidebar";
-import ChatHeader from "../../components/chat/ChatHeader";
 import ChatMessages from "../../components/chat/ChatMessages";
 import MessageInput from "../../components/chat/MessageInput";
 
@@ -17,19 +16,43 @@ import {
   sendMessageToAI,
 } from "../../services/chatService";
 
+const categoryNames = {
+  code: "Code Assistant",
+  cooking: "Cooking Assistant",
+  business: "Business & Startup Assistant",
+  finance: "Personal Finance Assistant",
+};
+
+const validCategories = ["code", "cooking", "business", "finance"];
+
 export default function ChatPage() {
   const router = useRouter();
+
   const initialized = useRef(false);
   const socketRef = useRef(null);
+  const activeSessionRef = useRef(null);
 
   const [token, setToken] = useState("");
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
+  const [activeCategory, setActiveCategory] = useState("code");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [pageReady, setPageReady] = useState(false);
   const [error, setError] = useState("");
+  const [greetingName, setGreetingName] = useState("there");
+  const [theme, setTheme] = useState("light");
 
-  // Load saved conversations
+  useEffect(() => {
+    activeSessionRef.current = activeSessionId;
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  // Initialize the page with a fresh chat.
+  // A previous conversation opens only when selected from Chat History.
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
@@ -39,40 +62,73 @@ export default function ChatPage() {
         const savedToken = localStorage.getItem("token");
 
         if (!savedToken) {
-          router.push("/auth");
+          router.replace("/auth");
           return;
         }
 
         setToken(savedToken);
 
-        let savedSessions = await getSessions(savedToken);
+        const params = new URLSearchParams(window.location.search);
+        const requestedCategory = params.get("category");
 
-        if (savedSessions.length === 0) {
-          const newSession = await createSession(savedToken);
-          savedSessions = [newSession];
+        const selectedCategory = validCategories.includes(requestedCategory)
+          ? requestedCategory
+          : "code";
+
+        setActiveCategory(selectedCategory);
+
+        // Load the user's saved name and theme.
+        try {
+          const response = await fetch(
+            "http://localhost:5000/api/users/preferences",
+            {
+              headers: {
+                Authorization: `Bearer ${savedToken}`,
+              },
+            }
+          );
+
+          const data = await response.json();
+
+          if (response.ok && data.user) {
+            setGreetingName(
+              data.user.preferredName || data.user.name || "there"
+            );
+
+            setTheme(data.user.theme === "dark" ? "dark" : "light");
+          }
+        } catch (preferenceError) {
+          console.error("Preference Loading Error:", preferenceError);
         }
 
-        setSessions(savedSessions);
+        // Load history, but never automatically open an old conversation.
+        const allSessions = await getSessions(savedToken);
 
-        const currentSession = savedSessions[0];
-        setActiveSessionId(currentSession._id);
-
-        const previousMessages = await getSessionMessages(
-          savedToken,
-          currentSession._id
+        const categorySessions = allSessions.filter(
+          (session) =>
+            (session.category || "code") === selectedCategory
         );
 
-        setMessages(previousMessages);
+        setSessions(categorySessions);
+
+        // Always start with an empty chat on page initialization.
+        activeSessionRef.current = null;
+        setActiveSessionId(null);
+        setMessages([]);
+
+        router.replace(`/chat?category=${selectedCategory}`);
       } catch (err) {
         console.error("Chat Initialization Error:", err);
         setError(err.message || "Unable to load conversations");
+      } finally {
+        setPageReady(true);
       }
     };
 
     initializeChat();
   }, [router]);
 
-  // Connect to Socket.io
+  // Socket.IO connection.
   useEffect(() => {
     if (!token) return;
 
@@ -83,132 +139,335 @@ export default function ChatPage() {
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      console.log("Socket.io connected successfully:", socket.id);
+      console.log("Socket connected:", socket.id);
 
-      if (activeSessionId) {
-        socket.emit("join_session", activeSessionId, (response) => {
-          console.log("Join session response:", response);
-        });
+      if (activeSessionRef.current) {
+        socket.emit("join_session", activeSessionRef.current);
       }
     });
 
-    // Receive messages from other connected clients
     socket.on("new_message", (data) => {
-      console.log("Real-time message received:", data);
-
-      if (data.sessionId !== activeSessionId) return;
+      if (
+        String(data.sessionId) !== String(activeSessionRef.current)
+      ) {
+        return;
+      }
 
       setMessages((previous) => {
-        const alreadyExists = previous.some(
+        const updated = [...previous];
+
+        const userIndex = updated.findIndex(
           (msg) =>
-            String(msg._id) === String(data.userMessage._id) ||
+            msg._id &&
+            String(msg._id) === String(data.userMessage._id)
+        );
+
+        if (userIndex !== -1) {
+          updated[userIndex] = data.userMessage;
+        } else {
+          updated.push(data.userMessage);
+        }
+
+        const assistantExists = updated.some(
+          (msg) =>
+            msg._id &&
             String(msg._id) === String(data.assistantMessage._id)
         );
 
-        if (alreadyExists) return previous;
+        if (!assistantExists) {
+          updated.push(data.assistantMessage);
+        }
 
-        return [
-          ...previous,
-          data.userMessage,
-          data.assistantMessage,
-        ];
+        return updated;
       });
     });
 
     socket.on("connect_error", (err) => {
-      console.error("Socket.io connection error:", err.message);
+      console.error("Socket connection error:", err.message);
     });
 
     return () => {
       socket.disconnect();
       socketRef.current = null;
-      console.log("Socket.io disconnected");
     };
-  }, [token, activeSessionId]);
+  }, [token]);
 
-  // Join the selected conversation
+  // Join the selected conversation when a session exists.
   useEffect(() => {
     const socket = socketRef.current;
 
     if (!socket || !socket.connected || !activeSessionId) return;
 
-    socket.emit("join_session", activeSessionId, (response) => {
-      console.log("Join session response:", response);
-    });
+    socket.emit("join_session", activeSessionId);
   }, [activeSessionId, token]);
 
-  // Create a new conversation
-  const handleNewChat = async () => {
+  // Start a fresh chat without creating a database session.
+  const handleNewChat = () => {
+    if (loading) return;
+
+    setError("");
+    activeSessionRef.current = null;
+    setActiveSessionId(null);
+    setMessages([]);
+
+    router.replace(`/chat?category=${activeCategory}`);
+  };
+
+  // Change and save the user's theme preference.
+  const handleThemeChange = async () => {
+    const previousTheme = theme;
+    const newTheme = theme === "dark" ? "light" : "dark";
+
+    setTheme(newTheme);
+    setError("");
+
     try {
-      setError("");
+      const response = await fetch(
+        "http://localhost:5000/api/users/preferences",
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ theme: newTheme }),
+        }
+      );
 
-      const newSession = await createSession(token);
+      const data = await response.json();
 
-      setSessions((previous) => [newSession, ...previous]);
-      setActiveSessionId(newSession._id);
-      setMessages([]);
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save theme");
+      }
     } catch (err) {
-      setError(err.message || "Could not create a new conversation");
+      setTheme(previousTheme);
+      setError(err.message || "Could not save theme");
     }
   };
 
-  // Open an existing conversation
+  // Rate an AI response.
+  const handleRateMessage = async (messageId, rating) => {
+    try {
+      setError("");
+
+      const response = await fetch(
+        `http://localhost:5000/api/chat/${messageId}/rating`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ rating }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not save rating");
+      }
+
+      setMessages((previous) =>
+        previous.map((message) =>
+          String(message._id) === String(messageId)
+            ? {
+                ...message,
+                rating: data.ratedMessage.rating,
+              }
+            : message
+        )
+      );
+    } catch (err) {
+      console.error("Rating Error:", err);
+      setError(err.message || "Could not save rating");
+    }
+  };
+
+  // Open a previous conversation selected from Chat History.
+  // This works without automatically restoring it after a browser refresh.
   const handleSelectSession = async (sessionId) => {
     try {
       setError("");
+
+      const selectedSession = sessions.find(
+        (session) => String(session._id) === String(sessionId)
+      );
+
+      if (!selectedSession) {
+        throw new Error("Conversation not found in this category");
+      }
+
+      activeSessionRef.current = sessionId;
       setActiveSessionId(sessionId);
+      setMessages([]);
+
+      router.replace(
+        `/chat?category=${activeCategory}&sessionId=${sessionId}`
+      );
 
       const previousMessages = await getSessionMessages(token, sessionId);
-      setMessages(previousMessages);
+
+      if (String(activeSessionRef.current) === String(sessionId)) {
+        setMessages(previousMessages);
+      }
     } catch (err) {
       setError(err.message || "Could not load conversation");
     }
   };
 
-  // Send a message to AI
+  // Send a message. Create a session only when the first message is sent.
   const handleSendMessage = async (message) => {
-    if (!message.trim() || loading || !activeSessionId || !token) return;
+    const trimmedMessage = message.trim();
+
+    if (!trimmedMessage || loading || !token) {
+      return;
+    }
 
     setError("");
+    setLoading(true);
+
+    const temporaryId = `temp-${Date.now()}`;
 
     setMessages((previous) => [
       ...previous,
-      { role: "user", content: message },
+      {
+        _id: temporaryId,
+        role: "user",
+        content: trimmedMessage,
+      },
     ]);
 
-    setLoading(true);
+    let sessionId = activeSessionRef.current;
 
     try {
+      // Create a session only when the first message is submitted.
+      if (!sessionId) {
+        const newSession = await createSession(token, activeCategory);
+
+        sessionId = newSession._id;
+
+        activeSessionRef.current = sessionId;
+        setActiveSessionId(sessionId);
+
+        router.replace(
+          `/chat?category=${activeCategory}&sessionId=${sessionId}`
+        );
+      }
+
       const result = await sendMessageToAI(
-        message,
+        trimmedMessage,
         token,
-        activeSessionId
+        sessionId
       );
 
-      // Prevent duplicate AI messages if Socket.io already delivered them
       setMessages((previous) => {
-        const alreadyExists = previous.some(
+        const updated = [...previous];
+
+        const temporaryIndex = updated.findIndex(
+          (msg) => msg._id === temporaryId
+        );
+
+        const savedUserIndex = updated.findIndex(
           (msg) =>
+            msg._id &&
+            String(msg._id) === String(result.userMessage._id)
+        );
+
+        if (temporaryIndex !== -1) {
+          if (
+            savedUserIndex !== -1 &&
+            savedUserIndex !== temporaryIndex
+          ) {
+            updated.splice(temporaryIndex, 1);
+          } else {
+            updated[temporaryIndex] = result.userMessage;
+          }
+        } else if (savedUserIndex === -1) {
+          updated.push(result.userMessage);
+        }
+
+        const assistantExists = updated.some(
+          (msg) =>
+            msg._id &&
             String(msg._id) === String(result.assistantMessage._id)
         );
 
-        if (alreadyExists) return previous;
+        if (!assistantExists) {
+          updated.push(result.assistantMessage);
+        }
 
-        return [...previous, result.assistantMessage];
+        return updated;
       });
 
+      // Refresh history after a successful message.
       const updatedSessions = await getSessions(token);
-      setSessions(updatedSessions);
+
+      setSessions(
+        updatedSessions.filter(
+          (session) =>
+            (session.category || "code") === activeCategory
+        )
+      );
     } catch (err) {
       console.error("Send Message Error:", err);
 
-      setMessages((previous) => [
-        ...previous,
-        {
-          role: "assistant",
-          content: "Sorry, something went wrong. Please try again.",
-        },
-      ]);
+      if (sessionId) {
+        try {
+          const savedMessages = await getSessionMessages(token, sessionId);
+
+          if (
+            String(activeSessionRef.current) === String(sessionId) &&
+            savedMessages.length > 0
+          ) {
+            setMessages(savedMessages);
+          } else if (savedMessages.length === 0) {
+            setMessages((previous) =>
+              previous.map((msg) =>
+                msg._id === temporaryId
+                  ? {
+                      ...msg,
+                      content: `${msg.content} (Not sent)`,
+                    }
+                  : msg
+              )
+            );
+          }
+
+          const updatedSessions = await getSessions(token);
+
+          setSessions(
+            updatedSessions.filter(
+              (session) =>
+                (session.category || "code") === activeCategory
+            )
+          );
+        } catch (refreshError) {
+          console.error("Conversation Refresh Error:", refreshError);
+
+          setMessages((previous) =>
+            previous.map((msg) =>
+              msg._id === temporaryId
+                ? {
+                    ...msg,
+                    content: `${msg.content} (Not sent)`,
+                  }
+                : msg
+            )
+          );
+        }
+      } else {
+        setMessages((previous) =>
+          previous.map((msg) =>
+            msg._id === temporaryId
+              ? {
+                  ...msg,
+                  content: `${msg.content} (Not sent)`,
+                }
+              : msg
+          )
+        );
+      }
 
       setError(err.message || "Failed to send message");
     } finally {
@@ -216,30 +475,91 @@ export default function ChatPage() {
     }
   };
 
+  // Wait until saved preferences are loaded.
+  if (!pageReady) {
+    return (
+      <main className="flex h-screen items-center justify-center bg-white text-gray-700">
+        <p className="text-sm">Loading your conversations...</p>
+      </main>
+    );
+  }
+
   return (
-    <main className="flex h-screen overflow-hidden bg-[#080b18] text-white">
+    <main
+      className={`flex h-screen overflow-hidden ${
+        theme === "dark"
+          ? "bg-[#080b18] text-white"
+          : "bg-gray-100 text-gray-900"
+      }`}
+    >
       <Sidebar
         onNewChat={handleNewChat}
-        messages={messages}
         sessions={sessions}
         activeSessionId={activeSessionId}
         onSelectSession={handleSelectSession}
+        theme={theme}
+        category={activeCategory}
       />
 
       <section className="flex min-w-0 flex-1 flex-col">
-        <ChatHeader />
+        {/* Chat toolbar */}
+        <div
+          className={`flex items-center justify-between border-b px-5 py-4 ${
+            theme === "dark"
+              ? "border-white/10"
+              : "border-gray-200"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/categories")}
+              className={`rounded-lg border px-3 py-2 text-sm transition ${
+                theme === "dark"
+                  ? "border-white/15 hover:bg-white/10"
+                  : "border-gray-300 bg-white hover:bg-gray-50"
+              }`}
+            >
+              ← Back
+            </button>
+
+            <h2 className="text-lg font-semibold">
+              {categoryNames[activeCategory]}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleThemeChange}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              theme === "dark"
+                ? "bg-yellow-400/10 text-yellow-300 hover:bg-yellow-400/20"
+                : "bg-purple-100 text-purple-700 hover:bg-purple-200"
+            }`}
+          >
+            {theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode"}
+          </button>
+        </div>
 
         {error && (
-          <p className="bg-red-500/10 px-5 py-2 text-sm text-red-400">
+          <p className="bg-red-500/10 px-5 py-2 text-sm text-red-500">
             {error}
           </p>
         )}
 
-        <ChatMessages messages={messages} loading={loading} />
+        <ChatMessages
+          messages={messages}
+          loading={loading}
+          theme={theme}
+          onRate={handleRateMessage}
+          greetingName={greetingName}
+          categoryName={categoryNames[activeCategory]}
+        />
 
         <MessageInput
           onSendMessage={handleSendMessage}
           loading={loading}
+          theme={theme}
         />
       </section>
     </main>
