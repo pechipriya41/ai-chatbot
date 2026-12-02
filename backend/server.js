@@ -15,6 +15,7 @@ const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const userRoutes = require("./routes/userRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -173,6 +174,8 @@ app.use("/api/sessions", apiLimiter, sessionRoutes);
 
 // AI Chat API
 app.use("/api/chat", apiLimiter, chatRoutes);
+// Admin Dashboard API
+app.use("/api/admin", apiLimiter, adminRoutes);
 
 // Home route
 app.get("/", (req, res) => {

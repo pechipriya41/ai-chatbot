@@ -76,7 +76,11 @@ export default function AuthPage() {
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      router.push("/categories");
+      if (data.user.role === "admin") {
+  router.push("/admin");
+} else {
+  router.push("/categories");
+}
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
     } finally {

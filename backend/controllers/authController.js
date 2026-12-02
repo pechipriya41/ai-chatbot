@@ -81,18 +81,19 @@ const registerUser = async (req, res) => {
             email: cleanEmail,
             password: hashedPassword
         });
-
         const token = generateToken(user._id);
 
         return res.status(201).json({
-            message: "User registered successfully",
-            token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email
-            }
-        });
+    message: "User registered successfully",
+    token,z
+    user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+    }
+});
+
 
     } catch (error) {
         console.error("Registration Error:", error.message);
@@ -165,10 +166,11 @@ const loginUser = async (req, res) => {
             message: "Login successful",
             token,
             user: {
-                id: user._id,
-                name: user.name,
-                email: user.email
-            }
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role
+}
         });
 
     } catch (error) {

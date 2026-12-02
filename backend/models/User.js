@@ -20,6 +20,13 @@ const userSchema = new mongoose.Schema(
             required: true
         },
 
+        // User role and administrator access
+        role: {
+            type: String,
+            enum: ["user", "admin"],
+            default: "user"
+        },
+
         // Personalization settings
         preferredName: {
             type: String,
