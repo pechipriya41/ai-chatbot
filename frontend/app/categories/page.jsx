@@ -102,7 +102,7 @@ export default function CategoriesPage() {
           </p>
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+       <div className="grid w-full grid-cols-2 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {categories.map((category) => (
             <button
               key={category.id}

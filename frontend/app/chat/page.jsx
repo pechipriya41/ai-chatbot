@@ -1,4 +1,6 @@
+
 "use client";
+
 import API_BASE_URL from "../../services/apiConfig";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -45,6 +47,9 @@ export default function ChatPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [theme, setTheme] = useState("light");
 
+  // Mobile sidebar visibility
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
   useEffect(() => {
     activeSessionRef.current = activeSessionId;
   }, [activeSessionId]);
@@ -54,9 +59,9 @@ export default function ChatPage() {
   }, [theme]);
 
   // Initialize the page with a fresh chat.
-  // A previous conversation opens only when selected from Chat History.
   useEffect(() => {
     if (initialized.current) return;
+
     initialized.current = true;
 
     const initializeChat = async () => {
@@ -79,7 +84,7 @@ export default function ChatPage() {
 
         setActiveCategory(selectedCategory);
 
-        // Load the user's saved name and theme.
+        // Load saved user preferences.
         try {
           const response = await fetch(
             `${API_BASE_URL}/api/users/preferences`,
@@ -98,7 +103,10 @@ export default function ChatPage() {
             );
 
             setTheme(data.user.theme === "dark" ? "dark" : "light");
-            const savedAssistantName = data.user.assistantName || "AI Chatspace";
+
+            const savedAssistantName =
+              data.user.assistantName || "AI Chatspace";
+
             setAssistantName(savedAssistantName);
             setAssistantNameDraft(savedAssistantName);
           }
@@ -106,17 +114,16 @@ export default function ChatPage() {
           console.error("Preference Loading Error:", preferenceError);
         }
 
-        // Load history, but never automatically open an old conversation.
+        // Load history for the selected category.
         const allSessions = await getSessions(savedToken);
 
         const categorySessions = allSessions.filter(
-          (session) =>
-            (session.category || "code") === selectedCategory
+          (session) => (session.category || "code") === selectedCategory
         );
 
         setSessions(categorySessions);
 
-        // Always start with an empty chat on page initialization.
+        // Start with an empty chat.
         activeSessionRef.current = null;
         setActiveSessionId(null);
         setMessages([]);
@@ -137,7 +144,7 @@ export default function ChatPage() {
   useEffect(() => {
     if (!token) return;
 
-    const socket = 	io(API_BASE_URL, {
+    const socket = io(API_BASE_URL, {
       auth: { token },
     });
 
@@ -197,7 +204,7 @@ export default function ChatPage() {
     };
   }, [token]);
 
-  // Join the selected conversation when a session exists.
+  // Join the selected conversation.
   useEffect(() => {
     const socket = socketRef.current;
 
@@ -206,7 +213,7 @@ export default function ChatPage() {
     socket.emit("join_session", activeSessionId);
   }, [activeSessionId, token]);
 
-  // Start a fresh chat without creating a database session.
+  // Start a fresh chat.
   const handleNewChat = () => {
     if (loading) return;
 
@@ -214,11 +221,12 @@ export default function ChatPage() {
     activeSessionRef.current = null;
     setActiveSessionId(null);
     setMessages([]);
+    setMobileSidebarOpen(false);
 
     router.replace(`/chat?category=${activeCategory}`);
   };
 
-  // Change and save the user's theme preference.
+  // Change and save theme preference.
   const handleThemeChange = async () => {
     const previousTheme = theme;
     const newTheme = theme === "dark" ? "light" : "dark";
@@ -250,25 +258,34 @@ export default function ChatPage() {
     }
   };
 
-  // Save the user's custom chatbot name to MongoDB.
+  // Save custom chatbot name.
   const handleSaveAssistantName = async () => {
     const cleanName = assistantNameDraft.trim();
+
     if (!cleanName || cleanName.length > 40) {
       setError("Chatbot name must be between 1 and 40 characters.");
       return;
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/users/preferences`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ assistantName: cleanName }),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/api/users/preferences`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ assistantName: cleanName }),
+        }
+      );
+
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Unable to save chatbot name");
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save chatbot name");
+      }
+
       setAssistantName(data.user.assistantName || cleanName);
       setAssistantNameDraft(data.user.assistantName || cleanName);
       setSettingsOpen(false);
@@ -278,24 +295,38 @@ export default function ChatPage() {
     }
   };
 
-  // Save written feedback for an AI response.
+  // Save written feedback.
   const handleMessageFeedback = async (messageId, feedback) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/chat/${messageId}/feedback`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ feedback }),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/api/chat/${messageId}/feedback`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ feedback }),
+        }
+      );
+
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Could not save feedback");
-      setMessages((previous) => previous.map((message) =>
-        String(message._id) === String(messageId)
-          ? { ...message, feedback: data.feedbackMessage.feedback }
-          : message
-      ));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not save feedback");
+      }
+
+      setMessages((previous) =>
+        previous.map((message) =>
+          String(message._id) === String(messageId)
+            ? {
+                ...message,
+                feedback: data.feedbackMessage.feedback,
+              }
+            : message
+        )
+      );
+
       return true;
     } catch (err) {
       setError(err.message || "Could not save feedback");
@@ -342,8 +373,7 @@ export default function ChatPage() {
     }
   };
 
-  // Open a previous conversation selected from Chat History.
-  // This works without automatically restoring it after a browser refresh.
+  // Open a previous conversation.
   const handleSelectSession = async (sessionId) => {
     try {
       setError("");
@@ -359,6 +389,7 @@ export default function ChatPage() {
       activeSessionRef.current = sessionId;
       setActiveSessionId(sessionId);
       setMessages([]);
+      setMobileSidebarOpen(false);
 
       router.replace(
         `/chat?category=${activeCategory}&sessionId=${sessionId}`
@@ -374,7 +405,7 @@ export default function ChatPage() {
     }
   };
 
-  // Send a message. Create a session only when the first message is sent.
+  // Send a message.
   const handleSendMessage = async (message) => {
     const trimmedMessage = message.trim();
 
@@ -399,7 +430,7 @@ export default function ChatPage() {
     let sessionId = activeSessionRef.current;
 
     try {
-      // Create a session only when the first message is submitted.
+      // Create session only when the first message is sent.
       if (!sessionId) {
         const newSession = await createSession(token, activeCategory);
 
@@ -458,13 +489,12 @@ export default function ChatPage() {
         return updated;
       });
 
-      // Refresh history after a successful message.
+      // Refresh history after successful message.
       const updatedSessions = await getSessions(token);
 
       setSessions(
         updatedSessions.filter(
-          (session) =>
-            (session.category || "code") === activeCategory
+          (session) => (session.category || "code") === activeCategory
         )
       );
     } catch (err) {
@@ -496,8 +526,7 @@ export default function ChatPage() {
 
           setSessions(
             updatedSessions.filter(
-              (session) =>
-                (session.category || "code") === activeCategory
+              (session) => (session.category || "code") === activeCategory
             )
           );
         } catch (refreshError) {
@@ -533,10 +562,10 @@ export default function ChatPage() {
     }
   };
 
-  // Wait until saved preferences are loaded.
+  // Loading screen.
   if (!pageReady) {
     return (
-      <main className="flex h-screen items-center justify-center bg-white text-gray-700">
+      <main className="flex h-dvh w-full items-center justify-center bg-white text-gray-700">
         <p className="text-sm">Loading your conversations...</p>
       </main>
     );
@@ -544,12 +573,23 @@ export default function ChatPage() {
 
   return (
     <main
-      className={`flex h-screen overflow-hidden ${
+      className={`relative flex h-dvh w-full overflow-hidden ${
         theme === "dark"
           ? "bg-[#080b18] text-white"
           : "bg-gray-100 text-gray-900"
       }`}
     >
+      {/* Mobile overlay */}
+      {mobileSidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+        />
+      )}
+
+      {/* Sidebar */}
       <Sidebar
         onNewChat={handleNewChat}
         sessions={sessions}
@@ -558,22 +598,39 @@ export default function ChatPage() {
         theme={theme}
         category={activeCategory}
         assistantName={assistantName}
+        mobileOpen={mobileSidebarOpen}
+        onClose={() => setMobileSidebarOpen(false)}
       />
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      {/* Main chat area */}
+      <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Chat toolbar */}
         <div
-          className={`flex items-center justify-between border-b px-5 py-4 ${
+          className={`flex flex-col gap-3 border-b px-3 py-3 sm:px-5 sm:py-4 sm:flex-row sm:items-center sm:justify-between ${
             theme === "dark"
               ? "border-white/10"
               : "border-gray-200"
           }`}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            {/* Mobile sidebar button */}
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open sidebar"
+              className={`rounded-lg border px-3 py-2 text-lg md:hidden ${
+                theme === "dark"
+                  ? "border-white/15 hover:bg-white/10"
+                  : "border-gray-300 bg-white hover:bg-gray-50"
+              }`}
+            >
+              ☰
+            </button>
+
             <button
               type="button"
               onClick={() => router.push("/categories")}
-              className={`rounded-lg border px-3 py-2 text-sm transition ${
+              className={`shrink-0 rounded-lg border px-3 py-2 text-xs sm:text-sm transition ${
                 theme === "dark"
                   ? "border-white/15 hover:bg-white/10"
                   : "border-gray-300 bg-white hover:bg-gray-50"
@@ -582,16 +639,16 @@ export default function ChatPage() {
               ← Back
             </button>
 
-            <h2 className="text-lg font-semibold">
+            <h2 className="min-w-0 truncate text-sm font-semibold sm:text-lg">
               {categoryNames[activeCategory]}
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={handleThemeChange}
-              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${
                 theme === "dark"
                   ? "bg-yellow-400/10 text-yellow-300 hover:bg-yellow-400/20"
                   : "bg-purple-100 text-purple-700 hover:bg-purple-200"
@@ -606,7 +663,7 @@ export default function ChatPage() {
                 setAssistantNameDraft(assistantName);
                 setSettingsOpen((open) => !open);
               }}
-              className={`rounded-lg border px-3 py-2 text-sm transition ${
+              className={`flex-1 rounded-lg border px-2 py-2 text-xs transition sm:flex-none sm:px-3 sm:text-sm ${
                 theme === "dark"
                   ? "border-white/15 hover:bg-white/10"
                   : "border-gray-300 bg-white hover:bg-gray-50"
@@ -617,20 +674,24 @@ export default function ChatPage() {
           </div>
         </div>
 
+        {/* Chatbot settings */}
         {settingsOpen && (
           <div
-            className={`border-b px-5 py-4 ${
+            className={`border-b px-3 py-4 sm:px-5 ${
               theme === "dark"
                 ? "border-white/10 bg-[#101528]"
                 : "border-gray-200 bg-white"
             }`}
           >
             <div className="mx-auto flex max-w-3xl flex-wrap items-end gap-3">
-              <label className="min-w-[220px] flex-1 text-sm font-medium">
+              <label className="min-w-[200px] flex-1 text-sm font-medium">
                 Custom chatbot name
+
                 <input
                   value={assistantNameDraft}
-                  onChange={(event) => setAssistantNameDraft(event.target.value)}
+                  onChange={(event) =>
+                    setAssistantNameDraft(event.target.value)
+                  }
                   maxLength={40}
                   placeholder="Enter chatbot name"
                   className={`mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:border-purple-500 ${
@@ -662,22 +723,20 @@ export default function ChatPage() {
               </button>
             </div>
 
-            <p
-              className={`mx-auto mt-2 max-w-3xl text-xs ${
-                theme === "dark" ? "text-gray-500" : "text-gray-500"
-              }`}
-            >
+            <p className="mx-auto mt-2 max-w-3xl text-xs text-gray-500">
               Name is saved to your account and will appear when you return.
             </p>
           </div>
         )}
 
+        {/* Error message */}
         {error && (
           <p className="bg-red-500/10 px-5 py-2 text-sm text-red-500">
             {error}
           </p>
         )}
 
+        {/* Messages */}
         <ChatMessages
           messages={messages}
           loading={loading}
@@ -689,6 +748,7 @@ export default function ChatPage() {
           assistantName={assistantName}
         />
 
+        {/* Message input */}
         <MessageInput
           onSendMessage={handleSendMessage}
           loading={loading}

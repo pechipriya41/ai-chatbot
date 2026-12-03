@@ -19,21 +19,20 @@ export default function Sidebar({
   theme = "dark",
   category = "code",
   assistantName = "AI Chatspace",
+  mobileOpen = false,
+  onClose = () => {},
 }) {
   const router = useRouter();
   const isDark = theme === "dark";
 
   const [loggedInUser, setLoggedInUser] = useState(null);
 
-  // Load logged-in user's details
   useEffect(() => {
     try {
       const storedUser = localStorage.getItem("user");
 
       if (storedUser) {
         const parsedUser = JSON.parse(storedUser);
-
-        // Support different possible user object structures
         const userDetails =
           parsedUser.user ||
           parsedUser.data?.user ||
@@ -70,16 +69,20 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`flex h-full w-72 shrink-0 flex-col border-r p-4 transition-colors duration-300 ${
+      className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 shrink-0 flex-col border-r p-4 transition-transform duration-300 md:relative md:z-auto md:h-full md:translate-x-0 ${
+        mobileOpen ? "translate-x-0" : "-translate-x-full"
+      } ${
         isDark
           ? "border-white/10 bg-[#0d1020] text-white"
           : "border-gray-200 bg-white text-gray-900"
       }`}
     >
-      {/* Brand */}
       <button
         type="button"
-        onClick={() => router.push("/")}
+        onClick={() => {
+          router.push("/");
+          onClose();
+        }}
         className="mb-2 text-left text-xl font-bold text-purple-500"
       >
         {assistantName}
@@ -89,17 +92,18 @@ export default function Sidebar({
         Your intelligent AI assistant
       </p>
 
-      {/* New Chat */}
       <button
         type="button"
-        onClick={onNewChat}
+        onClick={() => {
+          onNewChat();
+          onClose();
+        }}
         className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 p-3 text-sm font-semibold text-white transition hover:opacity-90"
       >
         <span className="text-xl">+</span>
         New Chat
       </button>
 
-      {/* Selected Category */}
       <div
         className={`mt-5 rounded-xl border p-3 ${
           isDark
@@ -117,7 +121,10 @@ export default function Sidebar({
 
         <button
           type="button"
-          onClick={() => router.push("/categories")}
+          onClick={() => {
+            router.push("/categories");
+            onClose();
+          }}
           className={`mt-2 text-xs underline ${
             isDark ? "text-gray-400" : "text-gray-600"
           }`}
@@ -126,7 +133,6 @@ export default function Sidebar({
         </button>
       </div>
 
-      {/* Chat History */}
       <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
           Chat History
@@ -142,7 +148,10 @@ export default function Sidebar({
                 <button
                   key={session._id}
                   type="button"
-                  onClick={() => onSelectSession(session._id)}
+                  onClick={() => {
+                    onSelectSession(session._id);
+                    onClose();
+                  }}
                   title={session.title || "New Chat"}
                   className={`w-full truncate rounded-lg px-3 py-3 text-left text-sm transition ${
                     isDark
@@ -167,7 +176,6 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Footer */}
       <div
         className={`mt-4 border-t pt-4 ${
           isDark ? "border-white/10" : "border-gray-200"
@@ -181,7 +189,6 @@ export default function Sidebar({
           Ready to help you
         </p>
 
-        {/* Logged-in User Details */}
         <div
           className={`mt-4 flex items-center gap-3 rounded-xl border p-3 ${
             isDark
@@ -214,7 +221,6 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* Logout */}
         <button
           type="button"
           onClick={handleLogout}
