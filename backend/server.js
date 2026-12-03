@@ -24,17 +24,35 @@ const PORT = process.env.PORT || 5000;
 const httpServer = http.createServer(app);
 
 // Allowed frontend origins
+
+const configuredOrigins = [
+    process.env.FRONTEND_URL,
+    ...(process.env.FRONTEND_URLS || "").split(",")
+]
+    .filter((origin) => typeof origin === "string" && origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""));
+
+
 const allowedOrigins = [
     "http://localhost:3000",
-    "http://localhost:3001"
+    "http://localhost:3001",
+    ...configuredOrigins
 ];
+
+const corsOrigin = (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+    }
+
+    return callback(new Error("Origin not allowed by CORS"));
+};
 
 // Initialize Socket.io
 const io = new Server(httpServer, {
     cors: {
-        origin: allowedOrigins,
-        methods: ["GET", "POST"]
-    }
+    origin: corsOrigin,
+    methods: ["GET", "POST"]
+}
 });
 app.set("io", io);
 
@@ -147,7 +165,7 @@ const apiLimiter = rateLimit({
 
 // Express Middleware
 app.use(cors({
-    origin: allowedOrigins,
+    origin: corsOrigin,
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]
 }));

@@ -1,11 +1,10 @@
 
 "use client";
-
+import API_BASE_URL from "../../services/apiConfig";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API_URL = "http://localhost:5000/api/admin";
-
+const API_URL = `${API_BASE_URL}/api/admin`;
 export default function AdminDashboard() {
     const router = useRouter();
 

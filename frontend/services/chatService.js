@@ -1,11 +1,17 @@
 
-const API_URL = "http://localhost:5000/api";
+import API_BASE_URL from "./apiConfig";
+
+const API_URL = `${API_BASE_URL}/api`;
 
 const CONNECTION_ERROR =
   "Unable to connect to the server. Please try again in a moment.";
 
 // Common API request handler
-async function apiRequest(url, options = {}, fallbackMessage = "Something went wrong. Please try again.") {
+async function apiRequest(
+  url,
+  options = {},
+  fallbackMessage = "Something went wrong. Please try again."
+) {
   let response;
 
   try {
