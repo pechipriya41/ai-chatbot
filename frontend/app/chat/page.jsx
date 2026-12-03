@@ -591,16 +591,21 @@ export default function ChatPage() {
 
       {/* Sidebar */}
       <Sidebar
-        onNewChat={handleNewChat}
-        sessions={sessions}
-        activeSessionId={activeSessionId}
-        onSelectSession={handleSelectSession}
-        theme={theme}
-        category={activeCategory}
-        assistantName={assistantName}
-        mobileOpen={mobileSidebarOpen}
-        onClose={() => setMobileSidebarOpen(false)}
-      />
+  onNewChat={handleNewChat}
+  sessions={sessions}
+  activeSessionId={activeSessionId}
+  onSelectSession={handleSelectSession}
+  theme={theme}
+  category={activeCategory}
+  assistantName={assistantName}
+  mobileOpen={mobileSidebarOpen}
+  onClose={() => setMobileSidebarOpen(false)}
+  onThemeChange={handleThemeChange}
+  onSettingsClick={() => {
+    setAssistantNameDraft(assistantName);
+    setSettingsOpen((open) => !open);
+  }}
+/>
 
       {/* Main chat area */}
       <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -644,34 +649,7 @@ export default function ChatPage() {
             </h2>
           </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <button
-              type="button"
-              onClick={handleThemeChange}
-              className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${
-                theme === "dark"
-                  ? "bg-yellow-400/10 text-yellow-300 hover:bg-yellow-400/20"
-                  : "bg-purple-100 text-purple-700 hover:bg-purple-200"
-              }`}
-            >
-              {theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setAssistantNameDraft(assistantName);
-                setSettingsOpen((open) => !open);
-              }}
-              className={`flex-1 rounded-lg border px-2 py-2 text-xs transition sm:flex-none sm:px-3 sm:text-sm ${
-                theme === "dark"
-                  ? "border-white/15 hover:bg-white/10"
-                  : "border-gray-300 bg-white hover:bg-gray-50"
-              }`}
-            >
-              ⚙ Settings
-            </button>
-          </div>
+          
         </div>
 
         {/* Chatbot settings */}

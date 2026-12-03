@@ -21,6 +21,8 @@ export default function Sidebar({
   assistantName = "AI Chatspace",
   mobileOpen = false,
   onClose = () => {},
+  onThemeChange,
+  onSettingsClick,
 }) {
   const router = useRouter();
   const isDark = theme === "dark";
@@ -176,6 +178,44 @@ export default function Sidebar({
         )}
       </div>
 
+      {/* Theme and Settings */}
+      <div
+        className={`mt-4 space-y-2 border-t pt-4 ${
+          isDark ? "border-white/10" : "border-gray-200"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onThemeChange?.();
+            onClose();
+          }}
+          className={`w-full rounded-xl border p-3 text-left text-sm font-semibold transition ${
+            isDark
+              ? "border-yellow-400/20 bg-yellow-400/10 text-yellow-300 hover:bg-yellow-400/20"
+              : "border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+          }`}
+        >
+          {isDark ? "☀️  Light Mode" : "🌙  Dark Mode"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onSettingsClick?.();
+            onClose();
+          }}
+          className={`w-full rounded-xl border p-3 text-left text-sm font-semibold transition ${
+            isDark
+              ? "border-white/10 text-gray-200 hover:bg-white/10"
+              : "border-gray-200 text-gray-700 hover:bg-gray-100"
+          }`}
+        >
+          ⚙️  Settings
+        </button>
+      </div>
+
+      {/* User Profile */}
       <div
         className={`mt-4 border-t pt-4 ${
           isDark ? "border-white/10" : "border-gray-200"
