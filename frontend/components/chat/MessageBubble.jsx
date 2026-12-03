@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -8,9 +11,23 @@ export default function MessageBubble({
   theme = "light",
   messageId,
   rating = null,
+  feedback = "",
   onRate,
+  onFeedback,
 }) {
   const isUser = role === "user";
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackText, setFeedbackText] = useState(feedback || "");
+  const [feedbackSaved, setFeedbackSaved] = useState(Boolean(feedback));
+
+  const submitFeedback = async () => {
+    if (!feedbackText.trim()) return;
+    const saved = await onFeedback?.(messageId, feedbackText.trim());
+    if (saved) {
+      setFeedbackSaved(true);
+      setFeedbackOpen(false);
+    }
+  };
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -167,6 +184,41 @@ export default function MessageBubble({
             >
               👎 {rating === "dislike" ? "Disliked" : "Dislike"}
             </button>
+          </div>
+        )}
+
+        {!isUser && messageId && (
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen((open) => !open)}
+              className={`text-xs underline ${theme === "dark" ? "text-gray-400 hover:text-purple-300" : "text-gray-500 hover:text-purple-700"}`}
+            >
+              {feedbackSaved ? "Edit written feedback" : "Write feedback"}
+            </button>
+
+            {feedbackOpen && (
+              <div className={`mt-2 rounded-xl border p-3 ${theme === "dark" ? "border-white/10 bg-[#111629]" : "border-gray-200 bg-white"}`}>
+                <textarea
+                  value={feedbackText}
+                  onChange={(event) => { setFeedbackText(event.target.value); setFeedbackSaved(false); }}
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="Tell us what was helpful or what could be improved..."
+                  className={`w-full resize-y rounded-lg border p-2 text-sm outline-none focus:border-purple-500 ${theme === "dark" ? "border-white/10 bg-[#080b18] text-white placeholder:text-gray-500" : "border-gray-200 bg-gray-50 text-gray-900"}`}
+                />
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className={`text-xs ${theme === "dark" ? "text-gray-500" : "text-gray-400"}`}>{feedbackText.length}/2000</span>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setFeedbackOpen(false)} className="rounded-lg px-3 py-1.5 text-xs">Cancel</button>
+                    <button type="button" onClick={submitFeedback} disabled={!feedbackText.trim()} className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Save feedback</button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {feedbackSaved && !feedbackOpen && (
+              <p className={`mt-1 text-xs ${theme === "dark" ? "text-green-400" : "text-green-600"}`}>Written feedback saved</p>
+            )}
           </div>
         )}
       </div>

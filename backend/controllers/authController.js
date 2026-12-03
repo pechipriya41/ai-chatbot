@@ -77,23 +77,23 @@ const registerUser = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const user = await User.create({
-            name: cleanName,
-            email: cleanEmail,
-            password: hashedPassword
-        });
+    name: cleanName,
+    email: cleanEmail,
+    password: hashedPassword,
+    theme: "light"
+});
         const token = generateToken(user._id);
 
-        return res.status(201).json({
+       return res.status(201).json({
     message: "User registered successfully",
-    token,z
-    user: {
+    token,
+    user:  {
         id: user._id,
         name: user.name,
         email: user.email,
         role: user.role
     }
 });
-
 
     } catch (error) {
         console.error("Registration Error:", error.message);

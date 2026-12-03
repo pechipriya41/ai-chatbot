@@ -33,6 +33,12 @@ const userSchema = new mongoose.Schema(
             trim: true,
             default: ""
         },
+        assistantName: {
+            type: String,
+            trim: true,
+            maxlength: 40,
+            default: "AI Chatspace"
+        },
         theme: {
             type: String,
             enum: ["dark", "light"],

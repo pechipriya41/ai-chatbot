@@ -173,7 +173,73 @@ const rateMessage = async (req, res) => {
     }
 };
 
+// Save written feedback for an AI response
+const saveMessageFeedback = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const { feedback } = req.body || {};
+
+        if (!mongoose.isObjectIdOrHexString(messageId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid message ID."
+            });
+        }
+
+        if (typeof feedback !== "string" || !feedback.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter your feedback."
+            });
+        }
+
+        const cleanFeedback = feedback.trim();
+        if (cleanFeedback.length > 2000) {
+            return res.status(400).json({
+                success: false,
+                message: "Feedback cannot exceed 2,000 characters."
+            });
+        }
+
+        const message = await Message.findById(messageId);
+        if (!message || message.role !== "assistant") {
+            return res.status(404).json({
+                success: false,
+                message: "AI response not found."
+            });
+        }
+
+        const session = await Session.findOne({
+            _id: message.sessionId,
+            userId: req.user.id
+        });
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                message: "Conversation not found."
+            });
+        }
+
+        message.feedback = cleanFeedback;
+        await message.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Feedback saved successfully.",
+            feedbackMessage: message
+        });
+    } catch (error) {
+        console.error("Save Message Feedback Error:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to save feedback."
+        });
+    }
+};
+
 module.exports = {
     sendMessage,
-    rateMessage
+    rateMessage,
+    saveMessageFeedback
 };

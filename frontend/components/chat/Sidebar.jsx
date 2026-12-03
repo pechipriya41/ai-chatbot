@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const categoryNames = {
@@ -17,9 +18,48 @@ export default function Sidebar({
   onSelectSession,
   theme = "dark",
   category = "code",
+  assistantName = "AI Chatspace",
 }) {
   const router = useRouter();
   const isDark = theme === "dark";
+
+  const [loggedInUser, setLoggedInUser] = useState(null);
+
+  // Load logged-in user's details
+  useEffect(() => {
+    try {
+      const storedUser = localStorage.getItem("user");
+
+      if (storedUser) {
+        const parsedUser = JSON.parse(storedUser);
+
+        // Support different possible user object structures
+        const userDetails =
+          parsedUser.user ||
+          parsedUser.data?.user ||
+          parsedUser.data ||
+          parsedUser;
+
+        setLoggedInUser(userDetails);
+      }
+    } catch (error) {
+      console.error("Could not load user details:", error);
+    }
+  }, []);
+
+  const userName =
+    loggedInUser?.name ||
+    loggedInUser?.fullName ||
+    loggedInUser?.username ||
+    loggedInUser?.preferredName ||
+    "User";
+
+  const userEmail =
+    loggedInUser?.email ||
+    loggedInUser?.mail ||
+    "Logged-in account";
+
+  const userInitial = userName.charAt(0).toUpperCase();
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -40,12 +80,12 @@ export default function Sidebar({
       <button
         type="button"
         onClick={() => router.push("/")}
-        className="mb-2 text-left text-xl font-bold"
+        className="mb-2 text-left text-xl font-bold text-purple-500"
       >
-        AI <span className="text-purple-500">Chatspace</span>
+        {assistantName}
       </button>
 
-      <p className={`mb-5 text-xs ${isDark ? "text-gray-500" : "text-gray-500"}`}>
+      <p className="mb-5 text-xs text-gray-500">
         Your intelligent AI assistant
       </p>
 
@@ -67,7 +107,7 @@ export default function Sidebar({
             : "border-purple-200 bg-purple-50"
         }`}
       >
-        <p className={`text-xs ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+        <p className="text-xs text-gray-500">
           CURRENT ASSISTANT
         </p>
 
@@ -88,11 +128,7 @@ export default function Sidebar({
 
       {/* Chat History */}
       <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
-        <h3
-          className={`mb-3 text-xs font-semibold uppercase tracking-wider ${
-            isDark ? "text-gray-500" : "text-gray-500"
-          }`}
-        >
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
           Chat History
         </h3>
 
@@ -125,7 +161,7 @@ export default function Sidebar({
             })}
           </div>
         ) : (
-          <p className={`text-sm ${isDark ? "text-gray-500" : "text-gray-500"}`}>
+          <p className="text-sm text-gray-500">
             No conversations yet
           </p>
         )}
@@ -137,16 +173,52 @@ export default function Sidebar({
           isDark ? "border-white/10" : "border-gray-200"
         }`}
       >
-        <p className="text-sm font-semibold">AI Chatspace</p>
+        <p className="text-sm font-semibold text-purple-500">
+          {assistantName}
+        </p>
 
-        <p className={`mt-1 text-xs ${isDark ? "text-gray-500" : "text-gray-500"}`}>
+        <p className="mt-1 text-xs text-gray-500">
           Ready to help you
         </p>
 
+        {/* Logged-in User Details */}
+        <div
+          className={`mt-4 flex items-center gap-3 rounded-xl border p-3 ${
+            isDark
+              ? "border-white/10 bg-white/5"
+              : "border-gray-200 bg-gray-50"
+          }`}
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-purple-600 text-lg font-bold text-white">
+            {userInitial}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p
+              className={`truncate text-sm font-semibold ${
+                isDark ? "text-white" : "text-gray-900"
+              }`}
+              title={userName}
+            >
+              {userName}
+            </p>
+
+            <p
+              className={`truncate text-xs ${
+                isDark ? "text-gray-400" : "text-gray-500"
+              }`}
+              title={userEmail}
+            >
+              {userEmail}
+            </p>
+          </div>
+        </div>
+
+        {/* Logout */}
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
+          className="mt-3 w-full rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
         >
           Logout
         </button>

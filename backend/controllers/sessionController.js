@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 const Session = require("../models/Session");
 const Message = require("../models/Message");
@@ -116,7 +115,7 @@ const getSessionMessages = async (req, res) => {
         const messages = await Message.find({
             sessionId: session._id
         })
-            .select("_id sessionId role content rating createdAt")
+            .select("_id sessionId role content rating feedback createdAt")
             .sort({ createdAt: 1 })
             .lean();
 

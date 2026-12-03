@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -41,6 +40,9 @@ export default function ChatPage() {
   const [pageReady, setPageReady] = useState(false);
   const [error, setError] = useState("");
   const [greetingName, setGreetingName] = useState("there");
+  const [assistantName, setAssistantName] = useState("AI Chatspace");
+  const [assistantNameDraft, setAssistantNameDraft] = useState("AI Chatspace");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [theme, setTheme] = useState("light");
 
   useEffect(() => {
@@ -96,6 +98,9 @@ export default function ChatPage() {
             );
 
             setTheme(data.user.theme === "dark" ? "dark" : "light");
+            const savedAssistantName = data.user.assistantName || "AI Chatspace";
+            setAssistantName(savedAssistantName);
+            setAssistantNameDraft(savedAssistantName);
           }
         } catch (preferenceError) {
           console.error("Preference Loading Error:", preferenceError);
@@ -242,6 +247,59 @@ export default function ChatPage() {
     } catch (err) {
       setTheme(previousTheme);
       setError(err.message || "Could not save theme");
+    }
+  };
+
+  // Save the user's custom chatbot name to MongoDB.
+  const handleSaveAssistantName = async () => {
+    const cleanName = assistantNameDraft.trim();
+    if (!cleanName || cleanName.length > 40) {
+      setError("Chatbot name must be between 1 and 40 characters.");
+      return;
+    }
+
+    try {
+      const response = await fetch("http://localhost:5000/api/users/preferences", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ assistantName: cleanName }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to save chatbot name");
+      setAssistantName(data.user.assistantName || cleanName);
+      setAssistantNameDraft(data.user.assistantName || cleanName);
+      setSettingsOpen(false);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Could not save chatbot name");
+    }
+  };
+
+  // Save written feedback for an AI response.
+  const handleMessageFeedback = async (messageId, feedback) => {
+    try {
+      const response = await fetch(`http://localhost:5000/api/chat/${messageId}/feedback`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ feedback }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Could not save feedback");
+      setMessages((previous) => previous.map((message) =>
+        String(message._id) === String(messageId)
+          ? { ...message, feedback: data.feedbackMessage.feedback }
+          : message
+      ));
+      return true;
+    } catch (err) {
+      setError(err.message || "Could not save feedback");
+      return false;
     }
   };
 
@@ -499,6 +557,7 @@ export default function ChatPage() {
         onSelectSession={handleSelectSession}
         theme={theme}
         category={activeCategory}
+        assistantName={assistantName}
       />
 
       <section className="flex min-w-0 flex-1 flex-col">
@@ -528,18 +587,90 @@ export default function ChatPage() {
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={handleThemeChange}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleThemeChange}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                theme === "dark"
+                  ? "bg-yellow-400/10 text-yellow-300 hover:bg-yellow-400/20"
+                  : "bg-purple-100 text-purple-700 hover:bg-purple-200"
+              }`}
+            >
+              {theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAssistantNameDraft(assistantName);
+                setSettingsOpen((open) => !open);
+              }}
+              className={`rounded-lg border px-3 py-2 text-sm transition ${
+                theme === "dark"
+                  ? "border-white/15 hover:bg-white/10"
+                  : "border-gray-300 bg-white hover:bg-gray-50"
+              }`}
+            >
+              ⚙ Settings
+            </button>
+          </div>
+        </div>
+
+        {settingsOpen && (
+          <div
+            className={`border-b px-5 py-4 ${
               theme === "dark"
-                ? "bg-yellow-400/10 text-yellow-300 hover:bg-yellow-400/20"
-                : "bg-purple-100 text-purple-700 hover:bg-purple-200"
+                ? "border-white/10 bg-[#101528]"
+                : "border-gray-200 bg-white"
             }`}
           >
-            {theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode"}
-          </button>
-        </div>
+            <div className="mx-auto flex max-w-3xl flex-wrap items-end gap-3">
+              <label className="min-w-[220px] flex-1 text-sm font-medium">
+                Custom chatbot name
+                <input
+                  value={assistantNameDraft}
+                  onChange={(event) => setAssistantNameDraft(event.target.value)}
+                  maxLength={40}
+                  placeholder="Enter chatbot name"
+                  className={`mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:border-purple-500 ${
+                    theme === "dark"
+                      ? "border-white/15 bg-[#080b18] text-white"
+                      : "border-gray-300 bg-white text-gray-900"
+                  }`}
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={handleSaveAssistantName}
+                className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+              >
+                Save name
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className={`rounded-lg px-3 py-2 text-sm ${
+                  theme === "dark"
+                    ? "text-gray-300 hover:bg-white/10"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                Cancel
+              </button>
+            </div>
+
+            <p
+              className={`mx-auto mt-2 max-w-3xl text-xs ${
+                theme === "dark" ? "text-gray-500" : "text-gray-500"
+              }`}
+            >
+              Name is saved to your account and will appear when you return.
+            </p>
+          </div>
+        )}
 
         {error && (
           <p className="bg-red-500/10 px-5 py-2 text-sm text-red-500">
@@ -552,8 +683,10 @@ export default function ChatPage() {
           loading={loading}
           theme={theme}
           onRate={handleRateMessage}
+          onFeedback={handleMessageFeedback}
           greetingName={greetingName}
           categoryName={categoryNames[activeCategory]}
+          assistantName={assistantName}
         />
 
         <MessageInput

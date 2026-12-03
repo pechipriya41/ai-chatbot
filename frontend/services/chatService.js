@@ -1,79 +1,102 @@
 
 const API_URL = "http://localhost:5000/api";
 
-// Create a new conversation with selected category
-export async function createSession(token, category = "code") {
-  const response = await fetch(`${API_URL}/sessions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ category }),
-  });
+const CONNECTION_ERROR =
+  "Unable to connect to the server. Please try again in a moment.";
 
-  const data = await response.json();
+// Common API request handler
+async function apiRequest(url, options = {}, fallbackMessage = "Something went wrong. Please try again.") {
+  let response;
+
+  try {
+    response = await fetch(url, options);
+  } catch (error) {
+    console.error("API Connection Error:", error);
+    throw new Error(CONNECTION_ERROR);
+  }
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch (error) {
+    console.error("API Response Error:", error);
+    throw new Error(
+      response.ok
+        ? "The server returned an invalid response. Please try again."
+        : fallbackMessage
+    );
+  }
 
   if (!response.ok) {
-    throw new Error(data.message || "Failed to create conversation");
+    throw new Error(data.message || fallbackMessage);
   }
+
+  return data;
+}
+
+// Create a new conversation with selected category
+export async function createSession(token, category = "code") {
+  const data = await apiRequest(
+    `${API_URL}/sessions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ category }),
+    },
+    "Failed to create conversation"
+  );
 
   return data.session;
 }
 
 // Get all previous conversations
 export async function getSessions(token) {
-  const response = await fetch(`${API_URL}/sessions`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
+  const data = await apiRequest(
+    `${API_URL}/sessions`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
     },
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || "Failed to fetch conversations");
-  }
+    "Failed to fetch conversations"
+  );
 
   return data.sessions;
 }
 
 // Get messages from a selected conversation
 export async function getSessionMessages(token, sessionId) {
-  const response = await fetch(
+  const data = await apiRequest(
     `${API_URL}/sessions/${sessionId}/messages`,
     {
       headers: {
         Authorization: `Bearer ${token}`,
       },
-    }
+    },
+    "Failed to fetch messages"
   );
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || "Failed to fetch messages");
-  }
 
   return data.messages;
 }
 
 // Send a message to AI
 export async function sendMessageToAI(message, token, sessionId) {
-  const response = await fetch(`${API_URL}/chat`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+  const data = await apiRequest(
+    `${API_URL}/chat`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ message, sessionId }),
     },
-    body: JSON.stringify({ message, sessionId }),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.message || "Failed to get AI response");
-  }
+    "Failed to get AI response"
+  );
 
   return data;
 }

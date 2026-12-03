@@ -6,8 +6,10 @@ export default function ChatMessages({
   loading = false,
   theme = "dark",
   onRate,
+  onFeedback,
   greetingName = "there",
   categoryName,
+  assistantName = "AI Chatspace",
 }) {
   return (
     <div className="flex-1 overflow-y-auto p-8">
@@ -35,7 +37,7 @@ export default function ChatMessages({
             <p className={`mt-3 ${
               theme === "dark" ? "text-gray-400" : "text-gray-600"
             }`}>
-              Welcome to {categoryName || "your AI Assistant"}.
+              Welcome to {assistantName} — your {categoryName || "AI Assistant"}.
               Start a conversation and explore the power of AI.
             </p>
           </div>
@@ -49,7 +51,9 @@ export default function ChatMessages({
             theme={theme}
             messageId={message._id}
             rating={message.rating}
+            feedback={message.feedback}
             onRate={onRate}
+            onFeedback={onFeedback}
           />
         ))}
 

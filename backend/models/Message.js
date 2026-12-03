@@ -25,6 +25,13 @@ const messageSchema = new mongoose.Schema(
             type: String,
             enum: ["like", "dislike", null],
             default: null
+        },
+
+        feedback: {
+            type: String,
+            trim: true,
+            maxlength: 2000,
+            default: ""
         }
     },
     {

@@ -5,7 +5,7 @@ const User = require("../models/User");
 const getPreferences = async (req, res) => {
     try {
         const user = await User.findById(req.user.id)
-            .select("name preferredName theme preferences");
+            .select("name preferredName assistantName theme preferences");
 
         if (!user) {
             return res.status(404).json({
@@ -31,7 +31,7 @@ const getPreferences = async (req, res) => {
 // Update logged-in user's preferences
 const updatePreferences = async (req, res) => {
     try {
-        const { preferredName, theme, notifications, responseStyle } = req.body;
+        const { preferredName, assistantName, theme, notifications, responseStyle } = req.body;
 
         const allowedThemes = ["dark", "light"];
         const allowedStyles = ["friendly", "professional", "concise"];
@@ -70,6 +70,25 @@ const updatePreferences = async (req, res) => {
             updates.preferredName = preferredName.trim();
         }
 
+        if (assistantName !== undefined) {
+            if (typeof assistantName !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Assistant name must be text."
+                });
+            }
+
+            const cleanAssistantName = assistantName.trim();
+            if (!cleanAssistantName || cleanAssistantName.length > 40) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Assistant name must be between 1 and 40 characters."
+                });
+            }
+
+            updates.assistantName = cleanAssistantName;
+        }
+
         if (theme !== undefined) {
             updates.theme = theme;
         }
@@ -89,7 +108,7 @@ const updatePreferences = async (req, res) => {
                 new: true,
                 runValidators: true
             }
-        ).select("name preferredName theme preferences");
+        ).select("name preferredName assistantName theme preferences");
 
         if (!user) {
             return res.status(404).json({
