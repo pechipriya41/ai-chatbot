@@ -28,6 +28,7 @@ export default function Sidebar({
   const isDark = theme === "dark";
 
   const [loggedInUser, setLoggedInUser] = useState(null);
+  const [settingsExpanded, setSettingsExpanded] = useState(false);
 
   useEffect(() => {
     try {
@@ -202,72 +203,70 @@ export default function Sidebar({
         <button
           type="button"
           onClick={() => {
-            onSettingsClick?.();
-            onClose();
+            setSettingsExpanded((open) => !open);
           }}
-          className={`w-full rounded-xl border p-3 text-left text-sm font-semibold transition ${
+          className={`flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm font-semibold transition ${
             isDark
               ? "border-white/10 text-gray-200 hover:bg-white/10"
               : "border-gray-200 text-gray-700 hover:bg-gray-100"
           }`}
         >
-          ⚙️  Settings
+          <span>⚙️ Settings</span>
+          <span>{settingsExpanded ? "▲" : "▼"}</span>
         </button>
-      </div>
 
-      {/* User Profile */}
-      <div
-        className={`mt-4 border-t pt-4 ${
-          isDark ? "border-white/10" : "border-gray-200"
-        }`}
-      >
-        <p className="text-sm font-semibold text-purple-500">
-          {assistantName}
-        </p>
+        {settingsExpanded && (
+          <div
+            className={`space-y-3 rounded-xl border p-3 ${
+              isDark
+                ? "border-white/10 bg-white/5"
+                : "border-gray-200 bg-gray-50"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-purple-600 text-lg font-bold text-white">
+                {userInitial}
+              </div>
 
-        <p className="mt-1 text-xs text-gray-500">
-          Ready to help you
-        </p>
+              <div className="min-w-0 flex-1">
+                <p
+                  className={`truncate text-sm font-semibold ${
+                    isDark ? "text-white" : "text-gray-900"
+                  }`}
+                  title={userName}
+                >
+                  {userName}
+                </p>
 
-        <div
-          className={`mt-4 flex items-center gap-3 rounded-xl border p-3 ${
-            isDark
-              ? "border-white/10 bg-white/5"
-              : "border-gray-200 bg-gray-50"
-          }`}
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-purple-600 text-lg font-bold text-white">
-            {userInitial}
-          </div>
+                <p
+                  className="truncate text-xs text-gray-500"
+                  title={userEmail}
+                >
+                  {userEmail}
+                </p>
+              </div>
+            </div>
 
-          <div className="min-w-0 flex-1">
-            <p
-              className={`truncate text-sm font-semibold ${
-                isDark ? "text-white" : "text-gray-900"
-              }`}
-              title={userName}
+            <button
+              type="button"
+              onClick={() => {
+                onSettingsClick?.();
+                onClose();
+              }}
+              className="w-full rounded-lg border border-purple-500/30 bg-purple-500/10 p-2 text-sm font-medium text-purple-500 hover:bg-purple-500/20"
             >
-              {userName}
-            </p>
+              Edit Chatbot Name
+            </button>
 
-            <p
-              className={`truncate text-xs ${
-                isDark ? "text-gray-400" : "text-gray-500"
-              }`}
-              title={userEmail}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
             >
-              {userEmail}
-            </p>
+              Logout
+            </button>
           </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="mt-3 w-full rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
-        >
-          Logout
-        </button>
+        )}
       </div>
     </aside>
   );
